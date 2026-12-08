@@ -4,6 +4,7 @@ import (
 	"path"
 	"reflect"
 	"runtime/debug"
+	"slices"
 	"strings"
 )
 
@@ -13,22 +14,39 @@ type UserAgent struct {
 	Comments []string
 }
 
-func (u *UserAgent) AppendComment(comment string) {
-	u.Comments = append(u.Comments, comment)
+func (u *UserAgent) AddComment(comment string, idx int) {
+	if idx < 0 || idx >= len(u.Comments) {
+		u.Comments = append(u.Comments, comment)
+	} else {
+		u.Comments = slices.Insert(u.Comments, idx, comment)
+	}
 }
 
 func (u *UserAgent) String() string {
-	var buf = u.Product
+	var buf strings.Builder
+
+	buf.WriteString(u.Product)
 
 	if len(u.Version) > 0 {
-		buf += "/" + u.Version
+		buf.WriteString("/" + u.Version)
 	}
 
-	if len(u.Comments) > 0 {
-		buf += " (" + strings.Join(u.Comments, "; ") + ")"
+	if size := len(u.Comments); size > 0 {
+
+		buf.WriteString(" (")
+
+		for i, x := 0, size-1; i < size; i++ {
+			buf.WriteString(u.Comments[i])
+
+			if i != x {
+				buf.WriteString("; ")
+			}
+		}
+
+		buf.WriteString(")")
 	}
 
-	return buf
+	return buf.String()
 }
 
 func DefaultUserAgent() string {
@@ -70,9 +88,9 @@ func DefaultUserAgent() string {
 		agent.Product = pkgOwner + "-" + agent.Product
 	}
 
-	var info, ok = debug.ReadBuildInfo()
-	if ok {
+	if info, ok := debug.ReadBuildInfo(); ok {
 		if pkgPath == info.Main.Path {
+
 			if v := cleanVersion(info.Main.Version); v != "" {
 				agent.Version = v
 			}
@@ -96,47 +114,61 @@ func DefaultUserAgent() string {
 			}
 
 			if revision != "" {
-				if vcs == "" {
-					agent.AppendComment(revision)
-				} else {
-					agent.AppendComment(vcs + "+" + revision)
+
+				if vcs != "" {
+					revision = vcs + "+" + revision
 				}
-			}
-		} else {
-			if info.Main.Path != "" {
-				var mainName, mainVersion = moduleBaseName(info.Main.Path), cleanVersion(info.Main.Version)
-				if mainVersion != "" && mainVersion != "dev" {
-					agent.AppendComment(mainName + "/" + mainVersion)
-				} else {
-					agent.AppendComment(mainName)
-				}
+
+				agent.AddComment(revision, -1)
 			}
 
+		} else {
+			var (
+				mainName    = moduleBaseName(info.Main.Path)
+				mainVersion = cleanVersion(info.Main.Version)
+			)
+
 			for _, dependency := range info.Deps {
+
 				var module = dependency
+
 				if nil != module.Replace {
 					module = module.Replace
 				}
+
+				var depBase = moduleBaseName(dependency.Path)
 
 				if dependency.Path == pkgPath {
 					if v := cleanVersion(module.Version); v != "" {
 						agent.Version = v
 					}
-				} else if pkgName != "" && moduleBaseName(dependency.Path) == pkgName {
+				} else if mainName != "" && mainVersion == "dev" && depBase == mainName {
+					if v := cleanVersion(module.Version); v != "" && v != "dev" {
+						mainVersion = v
+					}
+				} else if pkgName != "" && depBase == pkgName {
 					var wrappedOwner, wrappedName = moduleBaseName(path.Dir(dependency.Path)), pkgName
 					if wrappedOwner != "" && wrappedOwner != "." {
 						wrappedName = wrappedOwner + "-" + wrappedName
 					}
 					if v := cleanVersion(module.Version); v != "" {
-						agent.AppendComment(wrappedName + "/" + v)
+						agent.AddComment(wrappedName+"/"+v, -1)
 					}
+				}
+			}
+
+			if info.Main.Path != "" {
+				if mainVersion != "" && mainVersion != "dev" {
+					agent.AddComment(mainName+"/"+mainVersion, 0)
+				} else {
+					agent.AddComment(mainName, 0)
 				}
 			}
 		}
 	}
 
 	if pkgPath != "" {
-		agent.AppendComment("+https://" + pkgPath)
+		agent.AddComment("+https://"+pkgPath, -1)
 	}
 
 	return agent.String()

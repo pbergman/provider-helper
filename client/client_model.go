@@ -26,7 +26,7 @@ type DeletePayload struct {
 func (d *DeletePayload) has(rtype, name string) bool {
 
 	for _, r := range d.Filters {
-		if r.Type == rtype && r.Name == name {
+		if strings.EqualFold(r.Type, rtype) && strings.EqualFold(r.Name, name) {
 			return true
 		}
 	}
@@ -57,7 +57,7 @@ func (d *DNSRecord) has(content string) bool {
 	return false
 }
 
-func NewDNSRecord(rr *libdns.RR, isDelete, isAppend bool, change provider.ChangeList) *DNSRecord {
+func NewDNSRecord(rr *libdns.RR, isDelete bool, change provider.ChangeList) *DNSRecord {
 
 	var record = &DNSRecord{
 		Type:    rr.Type,

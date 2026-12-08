@@ -85,7 +85,7 @@ func (c *client) getChangeAction(ctx context.Context, change provider.ChangeList
 				}
 				continue
 			}
-			update.Zone = append(update.Zone, NewDNSRecord(create, false, SetActionAppend == action, change))
+			update.Zone = append(update.Zone, NewDNSRecord(create, false, change))
 		}
 	}
 
@@ -96,7 +96,7 @@ func (c *client) getChangeAction(ctx context.Context, change provider.ChangeList
 			// newDNSRecord will append all record not marked for deletion
 			if nil == update || nil == c.getZoneGroup(remove, update.Zone) {
 				// should have no deletes in append
-				var zone = NewDNSRecord(remove, true, false, change)
+				var zone = NewDNSRecord(remove, true, change)
 				if len(zone.Records) == 0 {
 					if deletes == nil {
 						deletes = &DeletePayload{
