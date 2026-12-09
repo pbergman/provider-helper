@@ -32,6 +32,10 @@ func NewClient(config Config) ApiClient {
 		config:       config,
 	}
 
+	if x, ok := config.(Logger); ok {
+		transporter.(*transport).logger = x
+	}
+
 	object.client = &http.Client{
 		Transport: transporter,
 	}

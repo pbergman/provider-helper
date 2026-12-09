@@ -3,6 +3,7 @@ package hostinger
 import (
 	"context"
 	"io"
+	"net/http"
 	"os"
 	"sync"
 
@@ -20,66 +21,92 @@ type Provider struct {
 	// ApiToken used for authentication can be generated here:
 	// https://hpanel.hostinger.com/api
 	ApiToken string `json:"api_token"`
+
 	// BaseURI is the base URI used for API calls.
 	// Default: https://developers.hostinger.com/api/
 	BaseUri *ApiBaseUri `json:"base_uri"`
+
 	// DebugLevel sets the verbosity for logging API requests and responses.
 	DebugLevel provider.OutputLevel `json:"debug_level"`
+
 	// DebugOut defines the output destination for debug logs.
 	// Defaults to standard output (STDOUT).
 	DebugOut io.Writer `json:"-"`
+
 	// UserAgent identifies this client so it is easily distinguishable
 	// among connected agents in the API panel.
 	UserAgent string `json:"user_agent"`
 
+	// MaxAttempts sets the maximum number of attempts, including the initial
+	// request, before the client fails. Defaults to 4.
+	// See HTTPRetryCodes for retryable status codes.
+	MaxAttempts int `json:"max_attempts"`
+
+	// RetryCodes specifies the HTTP status codes that trigger a retry.
+	// Defaults to 429, 500, and 502.
+	// See: https://docs.hostinger.com/api-reference/errors#retrying
+	RetryCodes []int `json:"retry_codes"`
+
 	client Client
-	pLock  sync.RWMutex
-	cLock  sync.Mutex
+	lock   sync.RWMutex
+	once   sync.Once
+}
+
+func (p *Provider) init() {
+
+	if nil == p.BaseUri {
+		p.BaseUri = DefaultApiBaseUri()
+	}
+
+	if nil == p.DebugOut {
+		p.DebugOut = os.Stdout
+	}
+
+	if 0 == p.MaxAttempts {
+		p.MaxAttempts = 4
+	}
+
+	if nil == p.RetryCodes {
+		p.RetryCodes = []int{
+			http.StatusTooManyRequests,
+			http.StatusInternalServerError,
+			http.StatusBadGateway,
+		}
+	}
+
+	if "" == p.UserAgent {
+		p.UserAgent = DefaultUserAgent()
+	}
 }
 
 func (p *Provider) getClient() Client {
 
-	p.cLock.Lock()
-	defer p.cLock.Unlock()
-
-	if nil == p.client {
-
-		if nil == p.BaseUri {
-			p.BaseUri = DefaultApiBaseUri()
-		}
-
-		if nil == p.DebugOut {
-			p.DebugOut = os.Stdout
-		}
-
-		if "" == p.UserAgent {
-			p.UserAgent = DefaultUserAgent()
-		}
-
+	p.once.Do(func() {
+		p.init()
 		p.client = client.NewClient(p)
-	}
+	})
 
 	return p.client
 }
 
 func (p *Provider) GetRecords(ctx context.Context, zone string) ([]libdns.Record, error) {
-	return provider.GetRecords(context.WithValue(ctx, client.SetActionCtxKey, client.SetActionGet), &p.pLock, p.getClient(), zone)
+	return provider.GetRecords(context.WithValue(ctx, client.SetActionCtxKey, client.SetActionGet), &p.lock, p.getClient(), zone)
 }
 
 func (p *Provider) AppendRecords(ctx context.Context, zone string, recs []libdns.Record) ([]libdns.Record, error) {
-	return provider.AppendRecords(context.WithValue(ctx, client.SetActionCtxKey, client.SetActionAppend), &p.pLock, p.getClient(), zone, recs)
+	return provider.AppendRecords(context.WithValue(ctx, client.SetActionCtxKey, client.SetActionAppend), &p.lock, p.getClient(), zone, recs)
 }
 
 func (p *Provider) SetRecords(ctx context.Context, zone string, recs []libdns.Record) ([]libdns.Record, error) {
-	return provider.SetRecords(context.WithValue(ctx, client.SetActionCtxKey, client.SetActionSet), &p.pLock, p.getClient(), zone, recs)
+	return provider.SetRecords(context.WithValue(ctx, client.SetActionCtxKey, client.SetActionSet), &p.lock, p.getClient(), zone, recs)
 }
 
 func (p *Provider) DeleteRecords(ctx context.Context, zone string, recs []libdns.Record) ([]libdns.Record, error) {
-	return provider.DeleteRecords(context.WithValue(ctx, client.SetActionCtxKey, client.SetActionDelete), &p.pLock, p.getClient(), zone, recs)
+	return provider.DeleteRecords(context.WithValue(ctx, client.SetActionCtxKey, client.SetActionDelete), &p.lock, p.getClient(), zone, recs)
 }
 
 func (p *Provider) ListZones(ctx context.Context) ([]libdns.Zone, error) {
-	return provider.ListZones(context.WithValue(ctx, client.SetActionCtxKey, client.SetActionList), &p.pLock, p.getClient())
+	return provider.ListZones(context.WithValue(ctx, client.SetActionCtxKey, client.SetActionList), &p.lock, p.getClient())
 }
 
 // Interface guards
