@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/pbergman/provider"
-	"github.com/pbergman/provider/test"
+	"github.com/pbergman/http-client-utils"
+	"github.com/pbergman/libdns-provider/test"
 )
 
 func TestProvider(t *testing.T) {
@@ -17,7 +17,7 @@ func TestProvider(t *testing.T) {
 
 	if _, ok := os.LookupEnv("DEBUG"); ok {
 		if x, ok := strconv.Atoi(os.Getenv("DEBUG")); ok == nil {
-			handler.DebugLevel = provider.OutputLevel(x)
+			handler.DebugLevel = clientutils.OutputLevel(x)
 		}
 	}
 

@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	"github.com/libdns/libdns"
-	"github.com/pbergman/provider"
+	"github.com/pbergman/libdns-provider"
 )
 
 // https://docs.hostinger.com/api-reference/endpoints/dns/zone/update-dns-records

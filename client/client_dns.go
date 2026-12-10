@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/libdns/libdns"
-	"github.com/pbergman/provider"
+	"github.com/pbergman/libdns-provider"
 )
 
 func (c *client) getZoneGroup(rr *libdns.RR, records []*DNSRecord) *DNSRecord {

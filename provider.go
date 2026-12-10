@@ -9,7 +9,8 @@ import (
 
 	"github.com/libdns/hostinger/client"
 	"github.com/libdns/libdns"
-	"github.com/pbergman/provider"
+	"github.com/pbergman/http-client-utils"
+	"github.com/pbergman/libdns-provider"
 )
 
 type Client interface {
@@ -27,7 +28,7 @@ type Provider struct {
 	BaseUri *ApiBaseUri `json:"base_uri"`
 
 	// DebugLevel sets the verbosity for logging API requests and responses.
-	DebugLevel provider.OutputLevel `json:"debug_level"`
+	DebugLevel clientutils.OutputLevel `json:"debug_level"`
 
 	// DebugOut defines the output destination for debug logs.
 	// Defaults to standard output (STDOUT).
@@ -75,7 +76,7 @@ func (p *Provider) init() {
 	}
 
 	if "" == p.UserAgent {
-		p.UserAgent = DefaultUserAgent()
+		p.UserAgent = clientutils.DefaultUserAgent[Provider]()
 	}
 }
 

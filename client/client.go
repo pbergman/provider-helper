@@ -4,7 +4,8 @@ import (
 	"net/http"
 	"sync"
 
-	"github.com/pbergman/provider"
+	"github.com/pbergman/http-client-utils"
+	"github.com/pbergman/libdns-provider"
 )
 
 type ApiClient interface {
@@ -18,26 +19,31 @@ func NewClient(config Config) ApiClient {
 		buf: NewBufPool(),
 	}
 
-	var transporter http.RoundTripper = http.DefaultTransport
+	var transporter = http.DefaultTransport
 
-	if v, ok := config.(provider.DebugConfig); ok {
-		transporter = &provider.DebugTransport{
-			RoundTripper: transporter,
-			Config:       v,
-		}
-	}
-
-	transporter = &transport{
-		RoundTripper: transporter,
-		config:       config,
-	}
-
-	if x, ok := config.(Logger); ok {
-		transporter.(*transport).logger = x
+	if v, ok := config.(clientutils.DebugConfig); ok {
+		transporter = clientutils.NewDebugTransport(transporter, v)
 	}
 
 	object.client = &http.Client{
-		Transport: transporter,
+		Transport: clientutils.NewRetryTransport(
+			clientutils.NewTransportHandler(
+				transporter,
+				clientutils.BaseURIModifier(config.GetBaseUri()),
+				clientutils.UserAgentModifier[client](config.GetUserAgent()),
+				clientutils.JSONHeadersModifier(),
+				func(request *http.Request) error {
+					request.Header.Set("Authorization", "Bearer "+config.GetApiToken())
+					return nil
+				},
+			),
+			config,
+			clientutils.NewDebugLogger(
+				config,
+				clientutils.OutputVerbose,
+			),
+			RetryAfterDelay,
+		),
 	}
 
 	return object

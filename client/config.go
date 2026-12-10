@@ -3,7 +3,7 @@ package client
 import (
 	"net/url"
 
-	"github.com/pbergman/provider"
+	"github.com/pbergman/http-client-utils"
 )
 
 type Config interface {
@@ -12,10 +12,5 @@ type Config interface {
 	GetUserAgent() string
 	GetMaxAttempts() int
 	GetRetryCodes() []int
-
-	provider.DebugConfig
-}
-
-type Logger interface {
-	Log(level provider.OutputLevel, message string, args ...any)
+	clientutils.DebugConfig
 }

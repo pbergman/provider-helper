@@ -10,9 +10,19 @@ type buf struct {
 	closer func(x any)
 }
 
+// Close resets the buffer and returns it to the pool if its capacity does not
+// exceed 64KB. Larger buffers are discarded so the garbage collector can reclaim
+// the memory instead of retaining oversized allocations in the pool.
 func (b *buf) Close() error {
-	b.Reset()
-	b.closer(b)
+	if b.Cap() <= (64 << 10) {
+
+		b.Reset()
+
+		if b.closer != nil {
+			b.closer(b)
+		}
+	}
+
 	return nil
 }
 
